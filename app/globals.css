@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --background: #060608;
+  --foreground: #f7f4eb;
+  --surface: #0e0e14;
+  --surface-elevated: #171720;
+  --border-subtle: rgba(245, 197, 66, 0.16);
+  --gold-bright: #ffd84d;
+  --gold-primary: #f5c542;
+  --gold-deep: #b88414;
+  --gold-highlight: #fff2b2;
+  --muted: #9c9689;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-gold: var(--gold-primary);
+  --color-gold-bright: var(--gold-bright);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-highlight: var(--gold-highlight);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  min-height: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(255, 212, 71, 0.14), transparent 70%),
+    radial-gradient(circle at 85% 20%, rgba(245, 197, 66, 0.06), transparent 40%),
+    radial-gradient(circle at 15% 80%, rgba(184, 132, 20, 0.08), transparent 45%);
+  background-attachment: fixed;
+}
+
+::selection {
+  background-color: rgba(255, 212, 71, 0.3);
+  color: #fff6d6;
+}
+
+/* Metallic bright gold gradient text */
+.text-gold-gradient {
+  background: linear-gradient(135deg, #fff5c0 0%, #ffd84d 35%, #f5c542 65%, #d69815 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Metallic gold button fill */
+.bg-gold-metallic {
+  background: linear-gradient(135deg, #ffe787 0%, #ffd447 45%, #e2a81e 100%);
+  color: #090806;
+}
+
+.bg-gold-metallic:hover {
+  background: linear-gradient(135deg, #fff0ad 0%, #ffdf66 45%, #f0b72b 100%);
+}
+
+/* Gala ambient glows */
+.gold-glow {
+  box-shadow:
+    0 0 0 1px rgba(255, 216, 77, 0.25),
+    0 12px 40px -12px rgba(245, 197, 66, 0.32);
+}
+
+.gold-glow-strong {
+  box-shadow:
+    0 0 0 1px rgba(255, 226, 112, 0.5),
+    0 0 36px -4px rgba(255, 212, 71, 0.4),
+    0 18px 50px -15px rgba(0, 0, 0, 0.85);
+}
+
+@keyframes pulse-gold {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 216, 77, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 28px 4px rgba(255, 216, 77, 0.5);
+  }
+}
+
+.animate-pulse-gold {
+  animation: pulse-gold 2.4s ease-in-out infinite;
+}
+
+@keyframes shimmer-line {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.shimmer-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 245, 192, 0.4), transparent);
+  animation: shimmer-line 2.6s infinite;
+}
