@@ -18,7 +18,7 @@ function tone(
   start: number,
   duration: number,
   type: OscillatorType,
-  volume: number
+  volume: number,
 ) {
   if (!ctx) return;
   const osc = ctx.createOscillator();
@@ -47,5 +47,8 @@ export function playJoin() {
 export function playLeave() {
   if (!ctx || ctx.state !== "running") return;
   const t = ctx.currentTime;
-  [523.25, 392].forEach((f, i) => tone(f, t + i * 0.1, 0.35, "sine", 0.12));
+  [523.25, 392].forEach((f, i) => {
+    tone(f, t + i * 0.08, 0.5, "triangle", 0.18);
+    tone(f * 2, t + i * 0.08, 0.25, "sine", 0.04);
+  });
 }
