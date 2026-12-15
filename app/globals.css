@@ -1,29 +1,95 @@
 @import "tailwindcss";
+@import "@heroui/styles";
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
+
+  /* Surfaces (Light) */
+  --background: #ffffff;
+  --surface: #f7f7f7;
+  --surface-secondary: #f0f0f0;
+  --surface-tertiary: #e8e8e8;
+  --surface-elevated: #ffffff;
+  --surface-hover: #e2e2e2;
+  --surface-active: #d6d6d6;
+
+  /* Text (Light) */
+  --foreground: #171717;
+  --text-primary: #171717;
+  --text-secondary: #4a4a4a;
+  --text-tertiary: #6e6e6e;
+  --text-muted: #8a8a8a;
+  --text-disabled: #b0b0b0;
+  --text-inverse: #ffffff;
+
+  /* Brand & Accents */
+  --primary: #ff2424;
+  --border-subtle: rgba(184, 132, 20, 0.2);
+  --gold-bright: #ffd84d;
+  --gold-primary: #f5c542;
+  --gold-deep: #b88414;
+  --gold-highlight: #fff2b2;
+  --muted: var(--text-muted);
+}
+
+.dark {
   color-scheme: dark;
-  --background: #060608;
-  --foreground: #f7f4eb;
-  --surface: #0e0e14;
-  --surface-elevated: #171720;
+
+  /* Surfaces (Dark) */
+  --background: #090909;
+  --surface: #111111;
+  --surface-secondary: #181818;
+  --surface-tertiary: #202020;
+  --surface-elevated: #252525;
+  --surface-hover: #2a2a2a;
+  --surface-active: #333333;
+
+  /* Text (Dark) */
+  --foreground: #f5f5f5;
+  --text-primary: #f5f5f5;
+  --text-secondary: #c4c4c4;
+  --text-tertiary: #929292;
+  --text-muted: #707070;
+  --text-disabled: #505050;
+  --text-inverse: #090909;
+
+  /* Brand & Accents */
+  --primary: #ff2424;
   --border-subtle: rgba(245, 197, 66, 0.16);
   --gold-bright: #ffd84d;
   --gold-primary: #f5c542;
   --gold-deep: #b88414;
   --gold-highlight: #fff2b2;
-  --muted: #9c9689;
+  --muted: var(--text-muted);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+
   --color-surface: var(--surface);
+  --color-surface-secondary: var(--surface-secondary);
+  --color-surface-tertiary: var(--surface-tertiary);
   --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
+  --color-surface-active: var(--surface-active);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-text-muted: var(--text-muted);
+  --color-text-disabled: var(--text-disabled);
+  --color-text-inverse: var(--text-inverse);
+
   --color-gold: var(--gold-primary);
   --color-gold-bright: var(--gold-bright);
   --color-gold-deep: var(--gold-deep);
   --color-gold-highlight: var(--gold-highlight);
   --color-muted: var(--muted);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -37,11 +103,27 @@ body {
 }
 
 body {
-  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  font-family:
+    var(--font-geist-sans),
+    system-ui,
+    -apple-system,
+    sans-serif;
   background-image:
-    radial-gradient(ellipse 75% 45% at 50% -10%, rgba(255, 212, 71, 0.14), transparent 70%),
-    radial-gradient(circle at 85% 20%, rgba(245, 197, 66, 0.06), transparent 40%),
-    radial-gradient(circle at 15% 80%, rgba(184, 132, 20, 0.08), transparent 45%);
+    radial-gradient(
+      ellipse 75% 45% at 50% -10%,
+      rgba(255, 212, 71, 0.14),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at 85% 20%,
+      rgba(245, 197, 66, 0.06),
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 15% 80%,
+      rgba(184, 132, 20, 0.08),
+      transparent 45%
+    );
   background-attachment: fixed;
 }
 
@@ -52,7 +134,13 @@ body {
 
 /* Metallic bright gold gradient text */
 .text-gold-gradient {
-  background: linear-gradient(135deg, #fff5c0 0%, #ffd84d 35%, #f5c542 65%, #d69815 100%);
+  background: linear-gradient(
+    135deg,
+    #fff5c0 0%,
+    #ffd84d 35%,
+    #f5c542 65%,
+    #d69815 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -110,6 +198,11 @@ body {
   position: absolute;
   inset: 0;
   width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 245, 192, 0.4), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 245, 192, 0.4),
+    transparent
+  );
   animation: shimmer-line 2.6s infinite;
 }
