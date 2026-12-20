@@ -17,6 +17,12 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # URL y llave PÚBLICA de Supabase (van al navegador de todos modos).
+    # Se aceptan como Secret o como Variable del repo, con cualquiera de estos
+    # nombres. Nunca uses aquí la llave secreta (sb_secret_...).
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || secrets.SUPABASE_URL || vars.NEXT_PUBLIC_SUPABASE_URL || vars.SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_ANON_KEY || vars.NEXT_PUBLIC_SUPABASE_ANON_KEY || vars.SUPABASE_PUBLISHABLE_KEY || vars.SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,12 +36,16 @@ jobs:
       - run: npm ci
 
       - name: Verificar secretos de Supabase
-        env:
-          URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
         run: |
-          if [ -z "$URL" ] || [ -z "$KEY" ]; then
-            echo "::error::Faltan los secretos NEXT_PUBLIC_SUPABASE_URL y/o NEXT_PUBLIC_SUPABASE_ANON_KEY (Settings > Secrets and variables > Actions). Sin ellos la app queda en modo demo y la TV no ve a los celulares."
+          echo "URL de Supabase: $([ -n "$NEXT_PUBLIC_SUPABASE_URL" ] && echo encontrada || echo FALTA)"
+          echo "Llave pública:   $([ -n "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ] && echo encontrada || echo FALTA)"
+          case "$NEXT_PUBLIC_SUPABASE_ANON_KEY" in
+            sb_secret_*)
+              echo "::error::Pusiste la llave SECRETA de Supabase. Usa la publishable (sb_publishable_...) o la anon."
+              exit 1 ;;
+          esac
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_ANON_KEY" ]; then
+            echo "::error::Faltan la URL y/o la llave pública de Supabase. Créalas en Settings > Secrets and variables > Actions > pestaña Secrets > New repository secret (NO dentro de Environments) como NEXT_PUBLIC_SUPABASE_URL y NEXT_PUBLIC_SUPABASE_ANON_KEY. Sin ellas la app queda en modo demo y la TV no ve a los celulares."
             exit 1
           fi
 
@@ -43,8 +53,6 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
           NEXT_TELEMETRY_DISABLED: 1
 
       - run: touch out/.nojekyll
