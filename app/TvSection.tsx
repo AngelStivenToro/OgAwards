@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { PlayerAvatar } from "@/components/lobby/player-avatar";
 import { DEFAULT_ROOM_CODE } from "@/lib/awards-data";
-import { isSupabaseConfigured, useLobbyPlayers, type LobbyPlayer } from "@/lib/lobby";
+import { isSupabaseConfigured, type LobbyPlayer } from "@/lib/lobby";
 import { playJoin, playLeave, unlockAudio } from "@/lib/sounds";
+import { BASE_PATH } from "@/lib/supabase";
 
 type Toast = { key: number; kind: "join" | "leave"; player: LobbyPlayer };
 
@@ -23,6 +24,7 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 function joinUrlFor(loc: Location) {
   const url = new URL(loc.href);
   if (LOCAL_HOSTS.includes(url.hostname) && LAN_HOST) url.hostname = LAN_HOST;
+  url.pathname = `${BASE_PATH}/`;
   url.search = "?join=1";
   url.hash = "";
   return url.toString();
@@ -36,8 +38,14 @@ function useJoinUrl() {
   );
 }
 
-const TvSection = ({ room = DEFAULT_ROOM_CODE }: { room?: string }) => {
-  const players = useLobbyPlayers(room);
+/** Sala de espera de la TV: QR para unirse + quiénes están conectados. */
+const TvSection = ({
+  room = DEFAULT_ROOM_CODE,
+  players,
+}: {
+  room?: string;
+  players: LobbyPlayer[];
+}) => {
   const joinUrl = useJoinUrl();
   const [soundOn, setSoundOn] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);

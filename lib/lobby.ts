@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export interface LobbyPlayer {
@@ -19,7 +20,8 @@ const channelName = (room: string) => `lobby:${room}`;
 type LocalMessage =
   | { type: "hello" }
   | { type: "here"; player: LobbyPlayer }
-  | { type: "leave"; id: string };
+  | { type: "leave"; id: string }
+  | { type: "kick"; id: string };
 
 /* ------------------------------------------------------------------ */
 /* Sesión del jugador (para re-entrar automáticamente al recargar)     */
@@ -107,22 +109,112 @@ export async function registerPlayer(
 }
 
 /* ------------------------------------------------------------------ */
+/* Canal de la sala: UNO por navegador y sala, compartido entre quien  */
+/* entra como jugador, la pantalla TV y el admin (si dos partes abren  */
+/* el mismo canal por separado, Realtime cierra uno de los dos).       */
+/* ------------------------------------------------------------------ */
+
+type PlayersListener = (players: LobbyPlayer[]) => void;
+
+interface SharedLobby {
+  channel: RealtimeChannel;
+  refs: number;
+  subscribed: boolean;
+  ready: Promise<void>;
+  tracked: LobbyPlayer | null;
+  players: LobbyPlayer[];
+  listeners: Set<PlayersListener>;
+  kickListeners: Set<(id: string) => void>;
+}
+
+const sharedLobbies = new Map<string, SharedLobby>();
+
+const sortPlayers = (list: LobbyPlayer[]) => [...list].sort((a, b) => a.joinedAt - b.joinedAt);
+
+function acquireLobby(room: string): SharedLobby {
+  const existing = sharedLobbies.get(room);
+  if (existing) {
+    existing.refs++;
+    return existing;
+  }
+  if (!supabase) throw new Error("Supabase no está configurado");
+
+  const channel = supabase.channel(channelName(room), {
+    config: { presence: { key: crypto.randomUUID() }, broadcast: { self: true } },
+  });
+  let markReady = () => {};
+  const shared: SharedLobby = {
+    channel,
+    refs: 1,
+    subscribed: false,
+    ready: new Promise<void>((resolve) => (markReady = resolve)),
+    tracked: null,
+    players: [],
+    listeners: new Set(),
+    kickListeners: new Set(),
+  };
+
+  channel
+    .on("presence", { event: "sync" }, () => {
+      const byId = new Map<string, LobbyPlayer>();
+      for (const metas of Object.values(channel.presenceState<LobbyPlayer>())) {
+        for (const meta of metas) {
+          if (meta.id && meta.name) {
+            byId.set(meta.id, { id: meta.id, name: meta.name, avatar: meta.avatar, joinedAt: meta.joinedAt });
+          }
+        }
+      }
+      shared.players = sortPlayers([...byId.values()]);
+      shared.listeners.forEach((l) => l(shared.players));
+    })
+    .on("broadcast", { event: "kick" }, ({ payload }) => {
+      const id = (payload as { id?: string })?.id;
+      if (id) shared.kickListeners.forEach((l) => l(id));
+    })
+    .subscribe((status) => {
+      if (status !== "SUBSCRIBED") return;
+      shared.subscribed = true;
+      markReady();
+      // También al reconectar (p. ej. el celular volvió de segundo plano)
+      if (shared.tracked) void channel.track(shared.tracked);
+    });
+
+  sharedLobbies.set(room, shared);
+  return shared;
+}
+
+function releaseLobby(room: string) {
+  const shared = sharedLobbies.get(room);
+  if (!shared || --shared.refs > 0) return;
+  sharedLobbies.delete(room);
+  void supabase?.removeChannel(shared.channel);
+}
+
+/* ------------------------------------------------------------------ */
 /* Presencia: el celular "entra" a la sala mientras la página esté     */
 /* abierta. Al cerrar o salir, desaparece de la pantalla.              */
 /* ------------------------------------------------------------------ */
 
-export function joinLobby(room: string, player: LobbyPlayer): () => void {
+export function joinLobby(
+  room: string,
+  player: LobbyPlayer,
+  onKicked?: () => void
+): () => void {
   if (supabase) {
-    const client = supabase;
-    const channel = client.channel(channelName(room), {
-      config: { presence: { key: player.id } },
-    });
-    channel.subscribe((status) => {
-      if (status === "SUBSCRIBED") void channel.track(player);
-    });
+    const shared = acquireLobby(room);
+    shared.tracked = player;
+    if (shared.subscribed) void shared.channel.track(player);
+    const onKick = (id: string) => {
+      if (id === player.id) onKicked?.();
+    };
+    shared.kickListeners.add(onKick);
     return () => {
-      void channel.untrack();
-      void client.removeChannel(channel);
+      shared.kickListeners.delete(onKick);
+      if (shared.tracked?.id === player.id) {
+        shared.tracked = null;
+        void shared.channel.untrack();
+      }
+      releaseLobby(room);
     };
   }
 
@@ -131,6 +223,7 @@ export function joinLobby(room: string, player: LobbyPlayer): () => void {
   const leave = () => bc.postMessage({ type: "leave", id: player.id } satisfies LocalMessage);
   bc.onmessage = (e: MessageEvent<LocalMessage>) => {
     if (e.data.type === "hello") announce();
+    if (e.data.type === "kick" && e.data.id === player.id) onKicked?.();
   };
   announce();
   const timer = setInterval(announce, HEARTBEAT_MS);
@@ -143,40 +236,36 @@ export function joinLobby(room: string, player: LobbyPlayer): () => void {
   };
 }
 
-/** Lista en vivo de personas conectadas a la sala (para la pantalla TV). */
+/** Saca a un jugador de la sala en vivo (su celular vuelve a la pantalla de registro). */
+export async function kickFromLobby(room: string, playerId: string) {
+  if (supabase) {
+    const shared = acquireLobby(room);
+    try {
+      await shared.ready;
+      await shared.channel.send({ type: "broadcast", event: "kick", payload: { id: playerId } });
+    } finally {
+      releaseLobby(room);
+    }
+    return;
+  }
+  const bc = new BroadcastChannel(channelName(room));
+  bc.postMessage({ type: "kick", id: playerId } satisfies LocalMessage);
+  bc.close();
+}
+
+/** Lista en vivo de personas conectadas a la sala (TV y admin). */
 export function useLobbyPlayers(room: string): LobbyPlayer[] {
   const [players, setPlayers] = useState<LobbyPlayer[]>([]);
 
   useEffect(() => {
-    const sortPlayers = (list: LobbyPlayer[]) =>
-      [...list].sort((a, b) => a.joinedAt - b.joinedAt);
-
     if (supabase) {
-      const client = supabase;
-      const channel = client.channel(channelName(room), {
-        config: { presence: { key: `tv-${crypto.randomUUID()}` } },
-      });
-      channel
-        .on("presence", { event: "sync" }, () => {
-          const state = channel.presenceState<LobbyPlayer>();
-          const byId = new Map<string, LobbyPlayer>();
-          for (const metas of Object.values(state)) {
-            for (const meta of metas) {
-              if (meta.id && meta.name) {
-                byId.set(meta.id, {
-                  id: meta.id,
-                  name: meta.name,
-                  avatar: meta.avatar,
-                  joinedAt: meta.joinedAt,
-                });
-              }
-            }
-          }
-          setPlayers(sortPlayers([...byId.values()]));
-        })
-        .subscribe();
+      const shared = acquireLobby(room);
+      const listener: PlayersListener = (list) => setPlayers(list);
+      shared.listeners.add(listener);
+      queueMicrotask(() => listener(shared.players));
       return () => {
-        void client.removeChannel(channel);
+        shared.listeners.delete(listener);
+        releaseLobby(room);
       };
     }
 
@@ -191,7 +280,7 @@ export function useLobbyPlayers(room: string): LobbyPlayer[] {
         const isNew = !seen.has(msg.player.id);
         seen.set(msg.player.id, { player: msg.player, lastSeen: Date.now() });
         if (isNew) publish();
-      } else if (msg.type === "leave") {
+      } else if (msg.type === "leave" || msg.type === "kick") {
         if (seen.delete(msg.id)) publish();
       }
     };

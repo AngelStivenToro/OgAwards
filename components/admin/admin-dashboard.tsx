@@ -7,13 +7,12 @@ import {
   createNominee,
   deleteCategory,
   fetchGala,
-  signOutAdmin,
   updateCategory,
 } from "@/lib/gala-db";
 import { NomineeCard } from "./nominee-card";
 import { Button, ErrorText, Field, Input, errorMessage } from "./ui";
 
-export function AdminDashboard({ room, email }: { room: string; email: string }) {
+export function AdminDashboard({ room }: { room: string }) {
   const [categories, setCategories] = useState<CategoryWithNominees[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,22 +46,14 @@ export function AdminDashboard({ room, email }: { room: string; email: string })
   const totalNominees = categories?.reduce((s, c) => s + c.nominees.length, 0) ?? 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-text-tertiary">Sala {room} · Admin</p>
-          <h1 className="mt-1 text-3xl font-black tracking-tight text-gold-gradient">Categorías y nominaciones</h1>
           {categories && (
             <p className="mt-1 text-sm text-text-tertiary">
               {categories.length} categorías · {totalNominees} nominaciones
             </p>
           )}
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="hidden text-sm text-text-tertiary sm:inline">{email}</span>
-          <Button variant="ghost" onClick={() => void signOutAdmin()}>
-            Cerrar sesión
-          </Button>
         </div>
       </div>
 

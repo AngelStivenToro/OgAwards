@@ -2,9 +2,11 @@
 
 import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { PlayerAvatar } from "@/components/lobby/player-avatar";
+import { PlayerStage } from "@/components/gala/player-stage";
 import { DEFAULT_ROOM_CODE } from "@/lib/awards-data";
+import { playerExists } from "@/lib/gala-live";
 import {
+  isSupabaseConfigured,
   joinLobby,
   loadSavedPlayer,
   registerPlayer,
@@ -12,7 +14,13 @@ import {
   type LobbyPlayer,
 } from "@/lib/lobby";
 
-export function JoinForm({ room = DEFAULT_ROOM_CODE }: { room?: string }) {
+const KICKED_MESSAGE = "El admin te sacó de la sala. Puedes volver a entrar.";
+
+/**
+ * Registro del jugador y, una vez dentro, su vista de la gala (votación).
+ * embedded: versión compacta para el panel del admin.
+ */
+export function JoinForm({ room = DEFAULT_ROOM_CODE, embedded = false }: { room?: string; embedded?: boolean }) {
   const [player, setPlayer] = useState<LobbyPlayer | null>(null);
   const [name, setName] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -20,17 +28,38 @@ export function JoinForm({ room = DEFAULT_ROOM_CODE }: { room?: string }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Si ya se registró antes (recarga), vuelve a entrar automáticamente
+  // Si ya se registró antes (recarga), vuelve a entrar automáticamente,
+  // salvo que el admin lo haya expulsado mientras no estaba.
   useEffect(() => {
     const saved = loadSavedPlayer();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (saved) setPlayer(saved);
+    if (!saved) return;
+    if (!isSupabaseConfigured) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setPlayer(saved);
+      return;
+    }
+    let active = true;
+    void playerExists(saved.id).then((exists) => {
+      if (!active) return;
+      if (exists) setPlayer(saved);
+      else {
+        savePlayer(null);
+        setError(KICKED_MESSAGE);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Mantiene la presencia en la sala mientras esta pantalla esté abierta
   useEffect(() => {
     if (!player) return;
-    return joinLobby(room, player);
+    return joinLobby(room, player, () => {
+      savePlayer(null);
+      setPlayer(null);
+      setError(KICKED_MESSAGE);
+    });
   }, [player, room]);
 
   useEffect(() => {
@@ -77,47 +106,23 @@ export function JoinForm({ room = DEFAULT_ROOM_CODE }: { room?: string }) {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-5rem)] items-center justify-center px-5 py-10">
+    <div
+      className={
+        embedded
+          ? "flex justify-center"
+          : "flex min-h-[calc(100dvh-5rem)] items-start justify-center px-5 py-10 sm:items-center"
+      }
+    >
       <AnimatePresence mode="wait">
         {player ? (
           <motion.div
             key="joined"
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ type: "spring", stiffness: 260, damping: 22 }}
-            className="flex w-full max-w-sm flex-col items-center gap-6 text-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="flex w-full justify-center"
           >
-            <div className="relative">
-              {[0, 1].map((i) => (
-                <motion.span
-                  key={i}
-                  aria-hidden
-                  className="absolute inset-0 rounded-full border border-gold/60"
-                  animate={{ scale: [1, 1.8], opacity: [0.6, 0] }}
-                  transition={{ duration: 2.2, repeat: Infinity, delay: i * 1.1, ease: "easeOut" }}
-                />
-              ))}
-              <div className="rounded-full bg-linear-to-br from-gold-bright via-gold to-gold-deep p-1">
-                <div className="rounded-full bg-background p-1">
-                  <PlayerAvatar name={player.name} src={player.avatar} className="h-32 w-32 text-4xl" />
-                </div>
-              </div>
-            </div>
-            <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-text-tertiary">¡Estás dentro!</p>
-              <h1 className="mt-2 text-3xl font-bold text-gold-gradient">{player.name}</h1>
-              <p className="mt-3 text-sm text-text-tertiary">
-                Mira la pantalla principal. Mantén esta página abierta mientras empieza la gala.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={leave}
-              className="rounded-full border border-white/10 px-5 py-2.5 text-sm text-text-secondary transition-colors hover:border-white/25 hover:text-foreground"
-            >
-              Salir de la sala
-            </button>
+            <PlayerStage room={room} player={player} onLeave={leave} />
           </motion.div>
         ) : (
           <motion.form
