@@ -20,6 +20,7 @@ import {
 import { type LobbyPlayer, isSupabaseConfigured, useLobbyPlayers } from "@/lib/lobby";
 import { FinalResults } from "./final-results";
 import { MediaStage, MediaThumb } from "./media-view";
+import { Tribute } from "./tribute";
 
 /** Pantalla principal (TV): cambia sola según lo que haga el admin. */
 export function GalaStage({ room = DEFAULT_ROOM_CODE }: { room?: string }) {
@@ -42,6 +43,7 @@ function LiveStage({ room, lobbyPlayers }: { room: string; lobbyPlayers: LobbyPl
       </div>
     );
   }
+  if (live.phase === "tributo") return <Tribute live={live} />;
   if (live.phase === "recuento") return <FinalResults categories={categories} />;
   if (live.phase === "lobby" || !category) return <TvSection room={room} players={lobbyPlayers} />;
 

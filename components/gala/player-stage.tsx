@@ -18,6 +18,7 @@ import type { LobbyPlayer } from "@/lib/lobby";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { FinalResults } from "./final-results";
 import { MediaThumb } from "./media-view";
+import { Tribute } from "./tribute";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -41,6 +42,8 @@ function LivePlayerStage({ room, player, onLeave }: { room: string; player: Lobb
   const category = categories?.find((c) => c.id === live?.current_category_id) ?? null;
 
   if (!live || !categories) return <Waiting player={player} onLeave={onLeave} />;
+
+  if (live.phase === "tributo") return <Tribute live={live} variant="phone" />;
 
   if (live.phase === "recuento") {
     return (

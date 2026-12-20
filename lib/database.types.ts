@@ -4,7 +4,7 @@
  *   npx supabase gen types typescript --project-id <id> > lib/database.types.ts
  */
 
-export type GalaPhaseDb = "lobby" | "presentando" | "votando" | "revelado" | "recuento";
+export type GalaPhaseDb = "lobby" | "tributo" | "presentando" | "votando" | "revelado" | "recuento";
 /** Etiqueta libre (máx. 24 caracteres). Ej: "MOMENTO", "CHISTE", "MÚSICA". */
 export type CategoryTag = string;
 export type NomineeShapeDb = "triangle" | "diamond" | "circle" | "square";

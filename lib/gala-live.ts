@@ -11,7 +11,13 @@ import { type CategoryWithNominees, type NomineeWithMedia, fetchGala } from "@/l
 import { kickFromLobby } from "@/lib/lobby";
 import { supabase } from "@/lib/supabase";
 
-export type LiveRoom = RoomRow & { spotlight_nominee_id: string | null };
+export type LiveRoom = RoomRow & {
+  spotlight_nominee_id: string | null;
+  /** Homenaje (fase "tributo") */
+  tribute_name: string;
+  tribute_message: string;
+  tribute_media_id: string | null;
+};
 
 export interface VoteLite {
   category_id: string;
@@ -266,6 +272,9 @@ export async function setStage(
     current_category_id: string | null;
     spotlight_nominee_id: string | null;
     voting_seconds: number;
+    tribute_name: string;
+    tribute_message: string;
+    tribute_media_id: string | null;
   }>
 ) {
   check(await db().from("rooms").update(patch).eq("code", room));

@@ -23,6 +23,7 @@ import {
 } from "@/lib/gala-live";
 import { useLobbyPlayers } from "@/lib/lobby";
 import { BASE_PATH } from "@/lib/supabase";
+import { TributeEditor } from "./tribute-editor";
 import { Button, ErrorText, errorMessage } from "./ui";
 
 const AUTO_REVEAL_KEY = "og-admin-auto-reveal";
@@ -55,6 +56,8 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
   const category = index >= 0 ? playable[index] : null;
   const next = playable[index + 1] ?? null;
   const prev = index > 0 ? playable[index - 1] : null;
+  /** Hay una categoría en pantalla (no sala de espera ni tributo). */
+  const inCategory = live.phase !== "lobby" && live.phase !== "tributo";
   const votes = category ? allVotes.filter((v) => v.category_id === category.id) : [];
   const voters = category ? votersOf(allVotes, category.id) : new Set<string>();
   const remaining = useCountdown(live.phase_started_at, live.voting_seconds, live.phase === "votando");
@@ -91,9 +94,13 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
 
   // Botón principal: el siguiente paso lógico de la gala
   const primary = (() => {
-    if (live.phase === "lobby" || !category) {
+    if (live.phase === "lobby" && !category) {
+      return { label: `🕯️ Tributo a ${live.tribute_name}`, run: () => go({ phase: "tributo", spotlight_nominee_id: null }) };
+    }
+    if (live.phase === "lobby" || live.phase === "tributo" || !category) {
       const first = category ?? playable[0];
-      return first ? { label: `▶ Empezar: ${first.title}`, run: () => open(first) } : null;
+      const verb = category ? "Continuar" : "Empezar";
+      return first ? { label: `▶ ${verb}: ${first.title}`, run: () => open(first) } : null;
     }
     if (live.phase === "presentando") return { label: "🗳️ Abrir votación", run: () => go({ phase: "votando", spotlight_nominee_id: null }) };
     if (live.phase === "votando") return { label: "🏆 Cerrar y revelar resultados", run: () => go({ phase: "revelado" }) };
@@ -123,9 +130,13 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
             <div>
               <p className="text-xs uppercase tracking-[0.25em] text-gold-bright">{PHASE_LABELS[live.phase]}</p>
               <h2 className="mt-1 text-2xl font-black text-foreground">
-                {category && live.phase !== "lobby" ? `${category.emoji} ${category.title}` : "Sala de espera"}
+                {category && inCategory
+                  ? `${category.emoji} ${category.title}`
+                  : live.phase === "tributo"
+                    ? `🕯️ En memoria de ${live.tribute_name}`
+                    : "Sala de espera"}
               </h2>
-              {category && live.phase !== "lobby" && (
+              {category && inCategory && (
                 <p className="text-sm text-text-tertiary">
                   Categoría {index + 1} de {playable.length}
                 </p>
@@ -135,13 +146,13 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
               {live.phase === "votando" && (
                 <Stat label="Tiempo" value={remaining === null ? "–" : remaining > 0 ? `${remaining}s` : "⏰"} />
               )}
-              {category && live.phase !== "lobby" && <Stat label="Votaron" value={`${voters.size}/${Math.max(online.length, voters.size)}`} />}
+              {category && inCategory && <Stat label="Votaron" value={`${voters.size}/${Math.max(online.length, voters.size)}`} />}
               <Stat label="Conectados" value={String(online.length)} />
             </div>
           </div>
 
           <div className="flex gap-2">
-            {category && live.phase !== "lobby" && (
+            {category && inCategory && (
               <Button
                 variant="ghost"
                 className="h-14 shrink-0"
@@ -157,7 +168,7 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
                 {primary.label}
               </Button>
             )}
-            {category && live.phase !== "lobby" && live.phase !== "revelado" && (
+            {category && inCategory && live.phase !== "revelado" && (
               <Button
                 variant="ghost"
                 className="h-14 shrink-0"
@@ -173,6 +184,9 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
           <div className="flex flex-wrap gap-2">
             <PhaseButton current={live.phase} phase="lobby" onClick={() => go({ phase: "lobby", spotlight_nominee_id: null })}>
               Sala de espera
+            </PhaseButton>
+            <PhaseButton current={live.phase} phase="tributo" onClick={() => go({ phase: "tributo", spotlight_nominee_id: null })}>
+              🕯️ Tributo
             </PhaseButton>
             {category && (
               <>
@@ -264,8 +278,10 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
           <ErrorText>{error}</ErrorText>
         </section>
 
+        {(live.phase === "lobby" || live.phase === "tributo") && <TributeEditor room={room} live={live} />}
+
         {/* Resultados en vivo (solo los ve el admin) */}
-        {category && live.phase !== "lobby" && (
+        {category && inCategory && (
           <section className="rounded-2xl border border-white/6 bg-surface/70 p-5">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-bold text-foreground">Resultados en vivo</h3>
@@ -301,7 +317,7 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {playable.map((c, i) => {
               const count = votersOf(allVotes, c.id).size;
-              const isCurrent = c.id === category?.id && live.phase !== "lobby";
+              const isCurrent = c.id === category?.id && inCategory;
               return (
                 <li key={c.id}>
                   <button

@@ -1,5 +1,6 @@
 export type GalaPhase =
   | "lobby"
+  | "tributo"
   | "presentando"
   | "votando"
   | "revelado"
@@ -299,6 +300,7 @@ export const INITIAL_CATEGORIES: AwardCategory[] = [
 
 export const PHASE_LABELS: Record<GalaPhase, string> = {
   lobby: "Sala de Espera",
+  tributo: "En Memoria",
   presentando: "Presentando Nominados",
   votando: "Votación en Vivo",
   revelado: "Ganador de Categoría",
