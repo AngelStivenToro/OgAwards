@@ -11,7 +11,9 @@ const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
-        auth: { persistSession: false },
+        // Los invitados no inician sesión; solo el admin (/admin), y su
+        // sesión se guarda en el navegador para no pedir clave al recargar.
+        auth: { persistSession: true, storageKey: "og-awards-admin" },
         realtime: { params: { eventsPerSecond: 10 } },
       })
     : null;

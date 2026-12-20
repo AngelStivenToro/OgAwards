@@ -78,6 +78,14 @@ export function mediaUrl(media: Pick<MediaRow, "storage_path">) {
   return supabase?.storage.from(BUCKET).getPublicUrl(media.storage_path).data.publicUrl ?? "";
 }
 
+/** Borra el archivo del bucket y su registro (se quita de toda nominación). */
+export async function deleteMedia(media: Pick<MediaRow, "id" | "storage_path">) {
+  if (!supabase) throw new Error("Supabase no está configurado");
+  const { error } = await supabase.from("media").delete().eq("id", media.id);
+  if (error) throw new Error(`No se pudo borrar el archivo: ${error.message}`);
+  await supabase.storage.from(BUCKET).remove([media.storage_path]);
+}
+
 export async function listMedia(room: string, kind?: MediaKind) {
   if (!supabase) return [];
   let query = supabase.from("media").select("*").eq("room", room).order("created_at");

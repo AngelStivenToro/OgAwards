@@ -1,32 +1,102 @@
--- OG AWARDS · Datos iniciales (generado desde lib/awards-data.ts)
--- Idempotente: actualiza si ya existen.
+-- OG AWARDS 2026 · Categorías y nominaciones
+--
+-- Idempotente y no destructivo: solo crea lo que falta. Si el admin edita una
+-- categoría o nominación desde /admin, volver a correr este seed NO la pisa.
 
 insert into public.rooms (code) values ('OG-2026') on conflict do nothing;
 
-insert into public.categories (id, room, position, tag, title, subtitle, emoji) values
-  ('cat-momento', 'OG-2026', 1, 'MOMENTO', 'Momento Más Épico del Año', 'Ese instante que todavía sale en todas las conversaciones del grupo', '🎬'),
-  ('cat-chiste', 'OG-2026', 2, 'CHISTE', 'Frase o Chiste Inmortal del Chat', 'Palabras legendarias que pasaron directo a stickers y memes', '😂'),
-  ('cat-evento', 'OG-2026', 3, 'EVENTO', 'Mejor Evento o Salida Legendaria', 'La reunión que subió la vara para el próximo año', '🪩'),
-  ('cat-personaje', 'OG-2026', 4, 'PERSONAJE', 'El Rey o Reina del After', 'Quien mantiene el ánimo arriba cuando todos ya piden taxi', '👑')
-on conflict (id) do update set position = excluded.position, tag = excluded.tag, title = excluded.title,
-  subtitle = excluded.subtitle, emoji = excluded.emoji;
+-- Quita las categorías de ejemplo de la versión anterior (y sus nominaciones)
+delete from public.categories
+where id in ('cat-momento', 'cat-chiste', 'cat-evento', 'cat-personaje');
 
-insert into public.nominees (id, category_id, key_label, shape, title, protagonist, context) values
-  ('nom-apagon', 'cat-momento', 'A', 'triangle', 'El apagón en la finca con karaoke a capela', 'La Crew Completa', 'Sin luz por 3 horas y nadie soltó el micrófono improvisado.'),
-  ('nom-uber', 'cat-momento', 'B', 'diamond', 'Uber pedido a otra ciudad por error', 'Mateo R.', 'Miró la app a los 40 minutos y ya iba por autopista.'),
-  ('nom-chilena', 'cat-momento', 'C', 'circle', 'Gol de chilena en chanclas a las 2 AM', 'Sebas V.', 'Nadie sabe cómo no se rompió un tobillo, pero fue golazo.'),
-  ('nom-pastel', 'cat-momento', 'D', 'square', 'Entrada triunfal con pastel directo al suelo', 'Camila G.', 'Sobrevivió el centro y nos lo comimos con cuchara igual.'),
-  ('nom-atajo', 'cat-chiste', 'A', 'triangle', '"Tranquilos, yo conozco un atajo sin tráfico"', 'Lucas M.', 'Terminamos en una trocha sin señal durante dos horas.'),
-  ('nom-cerveza', 'cat-chiste', 'B', 'diamond', '"Solo vamos por una cerveza y nos devolvemos"', 'Valen P.', 'Desayunamos caldo a las 7:00 de la mañana.'),
-  ('nom-audio', 'cat-chiste', 'C', 'circle', '"No hace falta borrar ese audio"', 'Santi D.', 'Hoy es el tono de llamada oficial de medio grupo.'),
-  ('nom-pica', 'cat-chiste', 'D', 'square', '"Confía en mí, esa salsa no pica nada"', 'Dani T.', 'Se gastaron dos litros de leche intentando sobrevivir.'),
-  ('nom-viaje', 'cat-evento', 'A', 'triangle', 'El viaje improvisado sin reservación', 'Comité del Caos', 'Planeado un viernes a medianoche, ejecutado a las 6 AM.'),
-  ('nom-juicio', 'cat-evento', 'B', 'diamond', 'Noche de juegos que terminó en juicio oral', 'Casa de Sofi', 'Alguien escondió cartas y casi rompe diez años de amistad.'),
-  ('nom-asado', 'cat-evento', 'C', 'circle', 'Asado épico bajo tormenta eléctrica', 'Los Parrilleros', 'Sosteniendo una carpa entre cuatro mientras salía la carne.'),
-  ('nom-terraza', 'cat-evento', 'D', 'square', 'Año Nuevo en la terraza hasta el amanecer', 'Todos los OG', 'Premiación falsa de las 4 AM que originó esta app.'),
-  ('nom-sofi', 'cat-personaje', 'A', 'triangle', 'Sofi "Batería Infinita"', 'Sofi L.', '0% sueño, 100% energía y siempre con otra ronda lista.'),
-  ('nom-mateo', 'cat-personaje', 'B', 'diamond', 'Mateo "El Desaparecido"', 'Mateo R.', 'Se pierde 40 minutos y reaparece con empanadas para todos.'),
-  ('nom-lucas', 'cat-personaje', 'C', 'circle', 'Lucas "DJ de Emergencia"', 'Lucas M.', 'No suelta el auxiliar ni aunque el parlante esté al 2%.'),
-  ('nom-valen', 'cat-personaje', 'D', 'square', 'Valen "Evidencia en 4K"', 'Valen P.', 'Tiene guardado cada video comprometedor desde 2021.')
-on conflict (id) do update set key_label = excluded.key_label, shape = excluded.shape, title = excluded.title,
-  protagonist = excluded.protagonist, context = excluded.context;
+-- Crea la categoría (al final de la lista) y sus nominaciones A, B, C...
+create or replace function pg_temp.seed_category(
+  p_id text, p_tag text, p_title text, p_emoji text, p_nominees text[]
+) returns void language plpgsql as $$
+declare
+  shapes public.nominee_shape[] := array['triangle', 'diamond', 'circle', 'square'];
+  i int;
+  letter text;
+begin
+  insert into public.categories (id, room, position, tag, title, emoji)
+  select p_id, 'OG-2026', coalesce(max(position), 0) + 1, p_tag, p_title, p_emoji
+  from public.categories where room = 'OG-2026'
+  on conflict (id) do nothing;
+
+  for i in 1 .. coalesce(array_length(p_nominees, 1), 0) loop
+    letter := chr(64 + i);
+    insert into public.nominees (id, category_id, key_label, shape, title)
+    values (p_id || '-' || lower(letter), p_id, letter, shapes[1 + (i - 1) % 4], p_nominees[i])
+    on conflict do nothing;
+  end loop;
+end $$;
+
+select pg_temp.seed_category('cat-sesion', 'SESIÓN', 'Sesión del año', '🎙️', array[
+  'Grabación de videoclip', 'Happy Chocolate', 'Golf', 'Museo sin Andrea',
+  'Farra con Andrea', 'Sesión con Camilo y Barreto', 'Los power points']);
+
+select pg_temp.seed_category('cat-compra', 'COMPRA', 'Compra del año', '🛒', array[
+  'Sony a6400', 'Motos', 'GTA 6', 'Piano midi', 'Máquina de tatuar']);
+
+select pg_temp.seed_category('cat-verso', 'VERSO', 'Verso del año', '🎤', array[]::text[]);
+
+select pg_temp.seed_category('cat-farra', 'FARRA', 'Farra del año', '🪩', array[
+  'Farra con Andrea', 'Chiva', 'Halloween', 'Ghostmane']);
+
+select pg_temp.seed_category('cat-cameo', 'CAMEO', 'Cameo del año', '🌟', array[
+  'Chino Vopi', 'Chino de Ninco', 'Olivera', 'Venezolana de farra Vopi',
+  'Sneider', 'Valeskaa', 'Vanessa de Ninco y Johan']);
+
+select pg_temp.seed_category('cat-salida', 'SALIDA', 'Salida del año', '🚐', array[
+  'Villeta', 'Piscilago', 'Pueblo fantasma']);
+
+select pg_temp.seed_category('cat-objeto', 'OBJETO', 'Objeto random del año', '🍌', array[
+  'Cuidado se cae banana', 'Cigarros sin trauma', 'Hijos solteros', 'Poker',
+  'Llavero de Valeskaa', 'Gafas rojas', 'Varita de corazones', 'Sabana Halloween',
+  'Soplete villeta']);
+
+select pg_temp.seed_category('cat-prenda', 'PRENDA', 'Prenda del año', '🧢', array[
+  'Buso rick and morty', 'Gorro Vopi', 'Los bad bu', 'Cadena púa', 'Los boxer de las']);
+
+select pg_temp.seed_category('cat-clip', 'CLIP', 'Clip del año', '🎬', array[
+  'Whisper challeng', 'Galletas de mariguana', 'Ninco Down', 'El chino agadeche',
+  'Vopi furro', 'Moto de tres', 'No te suicides', 'Valeska', 'Toro tatúa',
+  'Soplando perico Vopi']);
+
+select pg_temp.seed_category('cat-foto-random', 'FOTO', 'Foto random', '📸', array[
+  'Toro fumeta', 'Ninco neutron', 'Vopi lips', 'Ninco emo', 'Vopi clona',
+  'Selección de boxer', 'Vopi manita']);
+
+select pg_temp.seed_category('cat-mejor-foto', 'FOTO', 'Mejor foto', '🖼️', array[
+  'Ninco pueblo fantasma', 'Vopi auto tatuaje', 'Toro torre colpatria',
+  'Ninco grabado gafas Zoe', 'Ninco y Vopi cigarro vuelta',
+  'Ninco cigarro toro villeta', 'Johan fumeta mensajero']);
+
+select pg_temp.seed_category('cat-tema', 'TEMA', 'Tema del año', '🎵', array[
+  'Nos vemos en España', 'La luna y el mago', 'C. C', 'YKT']);
+
+select pg_temp.seed_category('cat-chiste', 'CHISTE', 'Chiste del año', '😂', array[
+  'Y le baja', 'Vopi te repite', 'La sesión con Tula', '2 falanges', 'Hijo de Cintia']);
+
+select pg_temp.seed_category('cat-meada', 'MEADA', 'La meada del año', '🚽', array[
+  'Toro', 'Ninco', 'Vopi']);
+
+select pg_temp.seed_category('cat-sleeping', 'SLEEPING', 'Slepping del año', '😴', array[
+  'Toro', 'Ninco', 'Vopi']);
+
+select pg_temp.seed_category('cat-lore', 'LORE', 'Lore del año', '📜', array[
+  'Karen Español embarazada', 'La Karen XD', 'Cintia se lo dejan adentro', 'Valeska',
+  'Morronga', 'Zendaya', 'Vopi nos culpa de drogetas']);
+
+select pg_temp.seed_category('cat-borrachera', 'BORRACHERA', 'Borrachera del año', '🍾', array[
+  'Sesión con Tula sin Tula', 'Happy chocolate', 'Vopi parte botella del bar',
+  'La farra con Andrea']);
+
+select pg_temp.seed_category('cat-tatuaje', 'TATUAJE', 'Tatuaje del año', '🖋️', array[
+  'Mano vopi', 'Chancletas de Ninco', 'Lil peep Tatto by Toro']);
+
+select pg_temp.seed_category('cat-ingles', 'INGLÉS', 'Palabra inglés del año', '🇬🇧', array[
+  'Queef', 'Same', 'However']);
+
+select pg_temp.seed_category('cat-papiada', 'PAPIADA', 'Papiada del año', '💀', array[
+  'Sneider pincho', 'Taxi de Ninco', 'Sofía a Camilo']);
