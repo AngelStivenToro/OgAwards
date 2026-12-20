@@ -57,3 +57,6 @@ end $$;
 
 revoke all on function public.reset_gala(text) from public;
 grant execute on function public.reset_gala(text) to authenticated;
+
+-- Que la API reconozca la columna y las funciones nuevas de inmediato
+notify pgrst, 'reload schema';

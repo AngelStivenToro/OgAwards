@@ -54,6 +54,7 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
   const index = playable.findIndex((c) => c.id === live.current_category_id);
   const category = index >= 0 ? playable[index] : null;
   const next = playable[index + 1] ?? null;
+  const prev = index > 0 ? playable[index - 1] : null;
   const votes = category ? allVotes.filter((v) => v.category_id === category.id) : [];
   const voters = category ? votersOf(allVotes, category.id) : new Set<string>();
   const remaining = useCountdown(live.phase_started_at, live.voting_seconds, live.phase === "votando");
@@ -139,11 +140,35 @@ function Control({ room, live, categories }: { room: string; live: LiveRoom; cat
             </div>
           </div>
 
-          {primary && (
-            <Button onClick={() => void primary.run()} busy={busy} className="h-14 text-base">
-              {primary.label}
-            </Button>
-          )}
+          <div className="flex gap-2">
+            {category && live.phase !== "lobby" && (
+              <Button
+                variant="ghost"
+                className="h-14 shrink-0"
+                disabled={!prev || busy}
+                title={prev ? `Volver a: ${prev.title}` : "Es la primera categoría"}
+                onClick={() => prev && void open(prev)}
+              >
+                ◀ Anterior
+              </Button>
+            )}
+            {primary && (
+              <Button onClick={() => void primary.run()} busy={busy} className="h-14 flex-1 text-base">
+                {primary.label}
+              </Button>
+            )}
+            {category && live.phase !== "lobby" && live.phase !== "revelado" && (
+              <Button
+                variant="ghost"
+                className="h-14 shrink-0"
+                disabled={!next || busy}
+                title={next ? `Saltar a: ${next.title}` : "Es la última categoría"}
+                onClick={() => next && void open(next)}
+              >
+                Siguiente ▶
+              </Button>
+            )}
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <PhaseButton current={live.phase} phase="lobby" onClick={() => go({ phase: "lobby", spotlight_nominee_id: null })}>
