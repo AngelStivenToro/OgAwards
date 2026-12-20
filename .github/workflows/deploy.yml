@@ -29,6 +29,16 @@ jobs:
 
       - run: npm ci
 
+      - name: Verificar secretos de Supabase
+        env:
+          URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::Faltan los secretos NEXT_PUBLIC_SUPABASE_URL y/o NEXT_PUBLIC_SUPABASE_ANON_KEY (Settings > Secrets and variables > Actions). Sin ellos la app queda en modo demo y la TV no ve a los celulares."
+            exit 1
+          fi
+
       - name: Build (export estático)
         run: npm run build
         env:

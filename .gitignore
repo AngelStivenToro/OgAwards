@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Supabase CLI
 supabase/.temp/
+
+# Copias locales de datos (contienen correos)
+backups/

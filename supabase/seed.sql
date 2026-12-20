@@ -75,7 +75,7 @@ select pg_temp.seed_category('cat-mejor-foto', 'FOTO', 'Mejor foto', '🖼️', 
 select pg_temp.seed_category('cat-tema', 'TEMA', 'Tema del año', '🎵', array[
   'Nos vemos en España', 'La luna y el mago', 'C. C', 'YKT']);
 
-select pg_temp.seed_category('cat-chiste', 'CHISTE', 'Chiste del año', '😂', array[
+select pg_temp.seed_category('cat-chiste-ano', 'CHISTE', 'Chiste del año', '😂', array[
   'Y le baja', 'Vopi te repite', 'La sesión con Tula', '2 falanges', 'Hijo de Cintia']);
 
 select pg_temp.seed_category('cat-meada', 'MEADA', 'La meada del año', '🚽', array[

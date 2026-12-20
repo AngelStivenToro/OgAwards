@@ -12,11 +12,26 @@ type Toast = { key: number; kind: "join" | "leave"; player: LobbyPlayer };
 
 const SOUND_KEY = "og-lobby-sound";
 
-/** URL actual + ?join=1 (solo en el cliente, sin desajustes de hidratación). */
+const LAN_HOST = process.env.NEXT_PUBLIC_LAN_HOST ?? "";
+const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/**
+ * URL actual + ?join=1 (solo en el cliente, sin desajustes de hidratación).
+ * Si la TV abrió la app en "localhost", el QR usa la IP de la red local:
+ * "localhost" en el celular apuntaría al propio celular.
+ */
+function joinUrlFor(loc: Location) {
+  const url = new URL(loc.href);
+  if (LOCAL_HOSTS.includes(url.hostname) && LAN_HOST) url.hostname = LAN_HOST;
+  url.search = "?join=1";
+  url.hash = "";
+  return url.toString();
+}
+
 function useJoinUrl() {
   return useSyncExternalStore(
     () => () => {},
-    () => `${window.location.origin}${window.location.pathname}?join=1`,
+    () => joinUrlFor(window.location),
     () => ""
   );
 }
@@ -109,6 +124,11 @@ const TvSection = ({ room = DEFAULT_ROOM_CODE }: { room?: string }) => {
           <div className="text-center">
             <p className="text-lg font-semibold text-foreground">Escanea para unirte</p>
             <p className="mt-1 text-sm text-text-tertiary">Sube tu foto y tu nombre</p>
+            {joinUrl && (
+              <p className="mt-2 max-w-68 break-all font-mono text-[11px] text-text-muted">
+                {joinUrl.replace(/^https?:\/\//, "")}
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2 rounded-full border border-gold/25 bg-gold/5 px-4 py-1.5">
