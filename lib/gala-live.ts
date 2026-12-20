@@ -30,39 +30,70 @@ export interface NomineeScore {
   place: number;
 }
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 function db() {
   if (!supabase) throw new Error("Supabase no está configurado");
   return supabase;
 }
 
-/** Escucha cambios de una o varias tablas y llama a onChange (con un pequeño retardo). */
-function useTableChanges(tables: string[], onChange: () => void, filter?: string) {
-  const key = tables.join(",") + (filter ?? "");
+/** Respaldo: recarga cada tanto aunque no llegue ningún aviso en vivo. */
+const SAFETY_POLL_MS = 4000;
+
+/**
+ * Escucha cambios de una o varias tablas y llama a onChange (con un pequeño
+ * retardo para agrupar ráfagas). filter (p. ej. "code=eq.OG-2026") aplica a
+ * la primera tabla de la lista.
+ */
+function useTableChanges(
+  tables: string[],
+  onChange: () => void,
+  { filter, poll = false }: { filter?: string; poll?: boolean } = {}
+) {
+  const tableList = tables.join(",");
   useEffect(() => {
     if (!supabase) return;
     const client = supabase;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const fire = () => {
       clearTimeout(timer);
-      timer = setTimeout(onChange, 150);
+      timer = setTimeout(onChange, 120);
     };
-    let channel = client.channel(`db:${key}:${crypto.randomUUID()}`);
-    for (const table of key.split(",").filter(Boolean)) {
+
+    const names = tableList.split(",").filter(Boolean);
+    let channel = client.channel(`db-${names.join("-")}-${crypto.randomUUID()}`);
+    names.forEach((table, i) => {
       channel = channel.on(
         "postgres_changes",
-        { event: "*", schema: "public", table, ...(filter && table === "rooms" ? { filter } : {}) },
+        { event: "*", schema: "public", table, ...(filter && i === 0 ? { filter } : {}) },
         fire
       );
-    }
-    // Al reconectar (celular que vuelve de segundo plano) recarga todo
+    });
+    // Al (re)conectar recarga todo: pudo haberse perdido algún cambio
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") fire();
     });
+
+    // Celulares: al volver de segundo plano o recuperar internet
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fire();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", fire);
+    const pollTimer = poll
+      ? setInterval(() => {
+          if (document.visibilityState === "visible") onChange();
+        }, SAFETY_POLL_MS)
+      : undefined;
+
     return () => {
       clearTimeout(timer);
+      clearInterval(pollTimer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", fire);
       void client.removeChannel(channel);
     };
-  }, [key, filter, onChange]);
+  }, [tableList, filter, poll, onChange]);
 }
 
 /* ------------------------------------------------------------------ */
@@ -81,11 +112,11 @@ export function useRoom(room: string) {
       .maybeSingle<LiveRoom>()
       .then(({ data, error }) => {
         if (error) setError(error.message);
-        else setData(data);
+        else setData((prev) => (sameJson(prev, data) ? prev : data));
       });
   }, [room]);
 
-  useTableChanges(["rooms"], load, `code=eq.${room}`);
+  useTableChanges(["rooms"], load, { filter: `code=eq.${room}`, poll: true });
   return { room: data, error, reload: load };
 }
 
@@ -126,10 +157,12 @@ export function useVotes(categoryIds: string[] | null) {
       .select("category_id, nominee_id, player_id, rank")
       .in("category_id", ids)
       .returns<VoteLite[]>()
-      .then(({ data }) => setVotes(data ?? []));
+      .then(({ data }) => {
+        if (data) setVotes((prev) => (sameJson(prev, data) ? prev : data));
+      });
   }, [key]);
 
-  useTableChanges(["votes"], load);
+  useTableChanges(["votes"], load, { poll: true });
   return votes;
 }
 

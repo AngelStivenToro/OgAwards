@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { PlayerAvatar } from "@/components/lobby/player-avatar";
 import { SHAPE_STYLES } from "@/lib/awards-data";
@@ -111,32 +111,14 @@ function CategoryView({ live, category, player }: { live: LiveRoom; category: Ca
         <h1 className="mt-2 text-2xl font-black leading-tight text-gold-gradient">{category.title}</h1>
       </div>
 
-      {live.phase === "presentando" && (
-        <div className="flex flex-col gap-3">
-          <p className="text-center text-sm text-text-tertiary">👀 Mira la pantalla: se están presentando los nominados.</p>
-          <NomineeList category={category} />
-        </div>
+      {/* Mismo componente en ambas fases: lo que el jugador elija mientras
+          se presentan los nominados se conserva al abrir la votación. */}
+      {(live.phase === "presentando" || live.phase === "votando") && (
+        <VotePanel key="vote" live={live} category={category} player={player} submitted={mine} />
       )}
-
-      {live.phase === "votando" && <VotePanel live={live} category={category} player={player} submitted={mine} />}
 
       {live.phase === "revelado" && <MyResult category={category} votes={votes} mine={mine} />}
     </div>
-  );
-}
-
-function NomineeList({ category }: { category: CategoryWithNominees }) {
-  return (
-    <ul className="flex flex-col gap-2">
-      {category.nominees.map((n) => (
-        <li key={n.id} className="flex items-center gap-3 rounded-xl border border-white/8 bg-surface/80 p-2.5">
-          <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border font-mono text-sm font-bold ${SHAPE_STYLES[n.shape].badgeBg}`}>
-            {n.key_label}
-          </span>
-          <span className="text-sm font-medium text-foreground">{n.title}</span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -156,9 +138,16 @@ function VotePanel({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const remaining = useCountdown(live.phase_started_at, live.voting_seconds, true);
+  const isOpen = live.phase === "votando";
+  const remaining = useCountdown(live.phase_started_at, live.voting_seconds, isOpen);
 
   const hasVoted = submitted.length > 0 && !editing;
+
+  // Avisa con vibración cuando se abre la votación
+  useEffect(() => {
+    if (isOpen && !hasVoted) navigator.vibrate?.([120, 60, 120]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   const toggle = (id: string) => {
     setError(null);
@@ -183,9 +172,17 @@ function VotePanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between rounded-xl border border-gold/25 bg-gold/10 px-4 py-2">
-        <span className="text-sm font-semibold text-gold-highlight">
-          {hasVoted ? "✅ Voto enviado" : `Elige tu Top ${required} en orden`}
+      <div
+        className={`flex items-center justify-between rounded-xl border px-4 py-2 ${
+          isOpen ? "border-gold/40 bg-gold/15" : "border-white/10 bg-white/5"
+        }`}
+      >
+        <span className={`text-sm font-semibold ${isOpen ? "text-gold-highlight" : "text-text-secondary"}`}>
+          {hasVoted
+            ? "✅ Voto enviado"
+            : isOpen
+              ? `🗳️ ¡Votación abierta! Elige tu Top ${required}`
+              : `👀 Mira la pantalla y ve armando tu Top ${required}`}
         </span>
         {remaining !== null && (
           <span className={`font-mono text-lg font-black tabular-nums ${remaining <= 5 ? "text-rose-300" : "text-foreground"}`}>
@@ -274,11 +271,17 @@ function VotePanel({
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
-              disabled={ranking.length !== required || busy}
+              disabled={ranking.length !== required || busy || !isOpen}
               onClick={() => void send()}
               className="bg-gold-metallic h-13 flex-1 rounded-2xl text-base font-bold shadow-xl disabled:opacity-50"
             >
-              {busy ? "Enviando…" : ranking.length === required ? "Enviar mi Top 3" : `Elige ${required - ranking.length} más`}
+              {busy
+                ? "Enviando…"
+                : ranking.length !== required
+                  ? `Elige ${required - ranking.length} más`
+                  : isOpen
+                    ? "Enviar mi Top 3"
+                    : "Listo · espera a que abran la votación"}
             </motion.button>
           </div>
         </>

@@ -81,28 +81,33 @@ function CategoryStage({
       <motion.header
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-wrap items-end justify-between gap-6"
+        className="relative flex flex-col items-center gap-3 text-center"
       >
-        <div className="flex items-center gap-5">
-          <span className="text-7xl drop-shadow-[0_8px_30px_rgba(245,197,66,0.35)]">{category.emoji}</span>
-          <div>
-            <p className="font-mono text-sm uppercase tracking-[0.3em] text-gold-bright">
-              Categoría {number} de {playable.length} · {PHASE_LABELS[live.phase]}
-            </p>
-            <h1 className="mt-1 text-5xl font-black tracking-tight text-gold-gradient lg:text-6xl">{category.title}</h1>
-            {category.subtitle && <p className="mt-2 text-lg text-text-secondary">{category.subtitle}</p>}
-          </div>
-        </div>
+        <motion.span
+          initial={{ scale: 0.4, rotate: -12 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ type: "spring", stiffness: 220, damping: 14 }}
+          className="text-7xl drop-shadow-[0_10px_40px_rgba(245,197,66,0.45)] xl:text-8xl"
+        >
+          {category.emoji}
+        </motion.span>
+        <p className="rounded-full border border-gold/30 bg-gold/10 px-4 py-1 font-mono text-xs uppercase tracking-[0.3em] text-gold-bright sm:text-sm">
+          Categoría {number} de {playable.length} · {PHASE_LABELS[live.phase]}
+        </p>
+        <h1 className="max-w-5xl text-balance text-5xl font-black leading-[1.05] tracking-tight text-gold-gradient lg:text-7xl xl:text-8xl">
+          {category.title}
+        </h1>
+        {category.subtitle && <p className="max-w-3xl text-balance text-xl text-text-secondary">{category.subtitle}</p>}
 
         {live.phase === "votando" && (
-          <div className="flex items-center gap-4">
+          <div className="mt-2 flex items-center gap-4 xl:absolute xl:right-0 xl:top-1/2 xl:mt-0 xl:-translate-y-1/2">
             <VoterCount voted={voters.size} online={Math.max(lobbyPlayers.length, voters.size)} />
             <Countdown remaining={remaining} total={live.voting_seconds} />
           </div>
         )}
       </motion.header>
 
-      <div className="h-px bg-linear-to-r from-gold/50 via-gold/15 to-transparent" />
+      <div className="mx-auto h-px w-2/3 bg-linear-to-r from-transparent via-gold/50 to-transparent" />
 
       <div className="min-h-0 flex-1">
         <AnimatePresence mode="wait">
@@ -129,7 +134,7 @@ function CategoryStage({
       </div>
 
       {live.phase === "votando" && voters.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="mr-2 text-xs uppercase tracking-wider text-text-tertiary">Ya votaron</span>
           <AnimatePresence>
             {players
@@ -152,34 +157,53 @@ function CategoryStage({
   );
 }
 
+/** Columnas y tamaños según cuántos nominados haya: pocos = enormes. */
+function gridLayout(count: number) {
+  if (count <= 2) return { cols: "md:grid-cols-2", title: "text-4xl xl:text-6xl", badge: "h-20 w-20 text-4xl", body: "text-xl" };
+  if (count === 3) return { cols: "md:grid-cols-3", title: "text-3xl xl:text-5xl", badge: "h-20 w-20 text-4xl", body: "text-xl" };
+  if (count === 4) return { cols: "md:grid-cols-2 xl:grid-cols-4", title: "text-3xl xl:text-4xl", badge: "h-16 w-16 text-3xl", body: "text-lg" };
+  if (count <= 6) return { cols: "md:grid-cols-3", title: "text-2xl xl:text-4xl", badge: "h-16 w-16 text-3xl", body: "text-lg" };
+  if (count <= 8) return { cols: "md:grid-cols-3 xl:grid-cols-4", title: "text-2xl xl:text-3xl", badge: "h-14 w-14 text-2xl", body: "text-base" };
+  return { cols: "md:grid-cols-4 xl:grid-cols-5", title: "text-xl xl:text-2xl", badge: "h-12 w-12 text-xl", body: "text-sm" };
+}
+
 function NomineeGrid({ nominees }: { nominees: NomineeWithMedia[] }) {
-  const cols =
-    nominees.length <= 4 ? "lg:grid-cols-2" : nominees.length <= 6 ? "lg:grid-cols-3" : "lg:grid-cols-4 xl:grid-cols-5";
+  const layout = gridLayout(nominees.length);
   return (
-    <ul className={`grid gap-4 sm:grid-cols-2 ${cols}`}>
+    <ul className={`grid auto-rows-fr grid-cols-1 gap-5 sm:grid-cols-2 xl:gap-6 ${layout.cols}`}>
       {nominees.map((n, i) => {
         const style = SHAPE_STYLES[n.shape];
+        const hasMedia = n.media.length > 0;
         return (
           <motion.li
             key={n.id}
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.06, type: "spring", stiffness: 260, damping: 24 }}
-            className="relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-surface/85"
+            initial={{ opacity: 0, y: 40, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ delay: i * 0.08, type: "spring", stiffness: 220, damping: 22 }}
+            className="relative flex flex-col items-center overflow-hidden rounded-[1.75rem] border border-white/10 bg-linear-to-b from-surface-elevated/90 to-surface/80 text-center shadow-[0_24px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl"
           >
-            <div className={`pointer-events-none absolute inset-0 bg-linear-to-br ${style.cardTint}`} />
-            {n.media.length > 0 && <MediaThumb media={n.media} className="aspect-video w-full" />}
-            <div className="relative flex items-start gap-3 p-4">
+            {/* Color de la opción: brillo de fondo + franja superior */}
+            <div className={`pointer-events-none absolute inset-0 bg-linear-to-b ${style.cardTint}`} />
+            <div className={`absolute inset-x-0 top-0 z-10 h-1.5 bg-linear-to-r ${style.barColor}`} />
+
+            {hasMedia && <MediaThumb media={n.media} className="aspect-video w-full" />}
+
+            <span className={`relative z-10 rounded-2xl bg-background shadow-xl ${hasMedia ? "-mt-9" : "mt-8"}`}>
               <span
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border font-mono text-lg font-black ${style.badgeBg}`}
+                className={`flex items-center justify-center rounded-2xl border-2 font-mono font-black ${layout.badge} ${style.badgeBg}`}
               >
                 {n.key_label}
               </span>
-              <div className="min-w-0">
-                <p className="text-lg font-bold leading-snug text-foreground">{n.title}</p>
-                {n.protagonist && <p className="text-sm text-gold-bright">{n.protagonist}</p>}
-                {n.context && <p className="mt-1 text-sm text-text-tertiary">{n.context}</p>}
-              </div>
+            </span>
+
+            <div className="relative flex flex-1 flex-col items-center justify-center gap-2 px-5 pb-7 pt-4">
+              <p className={`text-balance font-black leading-[1.1] tracking-tight text-foreground ${layout.title}`}>
+                {n.title}
+              </p>
+              {n.protagonist && <p className={`font-semibold text-gold-bright ${layout.body}`}>{n.protagonist}</p>}
+              {n.context && (
+                <p className={`line-clamp-3 text-balance text-text-tertiary ${layout.body}`}>{n.context}</p>
+              )}
             </div>
           </motion.li>
         );
@@ -193,15 +217,15 @@ function Spotlight({ nominee }: { nominee: NomineeWithMedia }) {
   const hasMedia = nominee.media.length > 0;
   return (
     <div className={`grid h-full gap-8 ${hasMedia ? "lg:grid-cols-[1fr_1.6fr]" : ""}`}>
-      <div className="flex flex-col justify-center gap-5">
+      <div className={`flex flex-col justify-center gap-5 ${hasMedia ? "" : "min-h-[55vh] items-center text-center"}`}>
         <span
           className={`flex h-20 w-20 items-center justify-center rounded-3xl border font-mono text-4xl font-black ${style.badgeBg}`}
         >
           {nominee.key_label}
         </span>
-        <h2 className="text-5xl font-black leading-tight text-foreground lg:text-6xl">{nominee.title}</h2>
+        <h2 className={`text-balance font-black leading-[1.05] tracking-tight text-foreground ${hasMedia ? "text-5xl lg:text-6xl" : "text-6xl lg:text-8xl"}`}>{nominee.title}</h2>
         {nominee.protagonist && <p className="text-2xl font-semibold text-gold-bright">{nominee.protagonist}</p>}
-        {nominee.context && <p className="text-xl text-text-secondary">{nominee.context}</p>}
+        {nominee.context && <p className="max-w-3xl text-balance text-2xl text-text-secondary">{nominee.context}</p>}
       </div>
       {hasMedia && (
         <div className="h-[65vh]">
